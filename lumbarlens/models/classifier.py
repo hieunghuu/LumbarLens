@@ -1,4 +1,4 @@
-"""Lens-Cls: the crops of one disc level -> 11 findings."""
+"""LLens-Cls: the crops of one disc level -> 11 findings."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from lumbarlens.findings import (
 )
 
 
-class LensCls(nn.Module):
+class LLensCls(nn.Module):
     """Crop -> CNN per slice -> BiLSTM -> attention -> token; each head pools the tokens it may see."""
 
     def __init__(
@@ -151,8 +151,8 @@ def classifier_loss(logits: dict, has: dict, labels: dict) -> torch.Tensor:
     return total
 
 
-def build_classifier(cfg, priors: dict, pretrained: bool) -> LensCls:
-    return LensCls(
+def build_classifier(cfg, priors: dict, pretrained: bool) -> LLensCls:
+    return LLensCls(
         cfg.backbone,
         pretrained,
         priors,

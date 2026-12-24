@@ -11,14 +11,14 @@ ROLE_PLANE = {"sag_t1": "sagittal", "sag_t2": "sagittal", "ax_t2": "axial"}
 
 # Localizer name -> (model kind, series role)
 LOCALIZERS = {
-    "lens_sslice_t2": ("slice", "sag_t2"),
-    "lens_sslice_t1": ("slice", "sag_t1"),
-    "lens_sag_t2": ("keypoint", "sag_t2"),
-    "lens_sag_t1": ("keypoint", "sag_t1"),
-    "lens_ax": ("keypoint", "ax_t2"),
+    "llens_sslice_t2": ("slice", "sag_t2"),
+    "llens_sslice_t1": ("slice", "sag_t1"),
+    "llens_sag_t2": ("keypoint", "sag_t2"),
+    "llens_sag_t1": ("keypoint", "sag_t1"),
+    "llens_ax": ("keypoint", "ax_t2"),
 }
-SLICE_LOCALIZER = {"sag_t2": "lens_sslice_t2", "sag_t1": "lens_sslice_t1"}
-KEYPOINT_LOCALIZER = {"sag_t2": "lens_sag_t2", "sag_t1": "lens_sag_t1", "ax_t2": "lens_ax"}
+SLICE_LOCALIZER = {"sag_t2": "llens_sslice_t2", "sag_t1": "llens_sslice_t1"}
+KEYPOINT_LOCALIZER = {"sag_t2": "llens_sag_t2", "sag_t1": "llens_sag_t1", "ax_t2": "llens_ax"}
 
 # ---------------------------------------------------------------- points
 
@@ -68,7 +68,7 @@ CROP_ROLE = {
     "axT2_L": "ax_t2",
     "axT2_R": "ax_t2",
 }
-# Crop type -> key of ``geometry`` in configs/lens_cls.yaml
+# Crop type -> key of ``geometry`` in configs/llens_cls.yaml
 CROP_GEOMETRY = {
     "sagT2_c": "sagT2_c",
     "sagT1_c": "sagT2_c",

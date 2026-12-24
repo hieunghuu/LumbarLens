@@ -1,4 +1,4 @@
-"""Lens-Sag and Lens-Ax: keypoints by heatmap regression with soft-argmax (DSNT)."""
+"""LLens-Sag and LLens-Ax: keypoints by heatmap regression with soft-argmax (DSNT)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Lens-SSlice: which slice of a stack shows each target."""
+"""LLens-SSlice: which slice of a stack shows each target."""
 
 from __future__ import annotations
 

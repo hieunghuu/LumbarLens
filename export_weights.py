@@ -20,11 +20,11 @@ from lumbarlens.utils import load_json
 
 # LumbarLens name -> name in an lbp-pipeline bundle
 BUNDLE_NAMES = {
-    "lens_sslice_t2": "slice_sag_t2",
-    "lens_sslice_t1": "slice_sag_t1",
-    "lens_sag_t2": "kpt_sag_t2",
-    "lens_sag_t1": "kpt_sag_t1",
-    "lens_ax": "kpt_ax_t2",
+    "llens_sslice_t2": "slice_sag_t2",
+    "llens_sslice_t1": "slice_sag_t1",
+    "llens_sag_t2": "kpt_sag_t2",
+    "llens_sag_t1": "kpt_sag_t1",
+    "llens_ax": "kpt_ax_t2",
 }
 LOCALIZER_KEYS = ("backbone", "size", "hidden", "dec_ch", "sigma")
 CLASSIFIER_KEYS = ("backbone", "dim", "dropout", "drop_path", "geometry")
@@ -38,12 +38,12 @@ def pick(cfg, keys: tuple[str, ...]) -> dict:
 
 
 def check_classifier(model) -> None:
-    """LensCls only implements the mf_v2 architecture, with this head and crop order."""
+    """LLensCls only implements the mf_v2 architecture, with this head and crop order."""
     expected = {"heads": list(HEADS), "crops": list(CROP_TYPES), "fusion": "level", "query": "head", "primary": True}
     values = OmegaConf.to_container(model)
     for key, value in expected.items():
         if values.get(key) != value:
-            raise ValueError(f"bundle model.{key} = {values.get(key)}, LensCls needs {value}")
+            raise ValueError(f"bundle model.{key} = {values.get(key)}, LLensCls needs {value}")
 
 
 def export_bundle(source: Path, out: Path) -> None:
@@ -54,7 +54,7 @@ def export_bundle(source: Path, out: Path) -> None:
     weights["classifier"] = pick(bundle.model, CLASSIFIER_KEYS)
     weights["localizers"] = {}
     weights["loc_tau"] = {}
-    folders = {"lens_cls": source / "lens_cls"}
+    folders = {"llens_cls": source / "lens_cls"}
     for name, old_name in BUNDLE_NAMES.items():
         folders[name] = source / old_name
         loc_cfg = OmegaConf.load(source / old_name / "config.yaml").loc
@@ -75,7 +75,7 @@ def export_runs(root: Path, replace: dict[str, Path], eval_dir: Path, data_cfg, 
     if localizer["models"] != evaluated or localizer["folds"] != folds:
         raise ValueError(f"{eval_dir} evaluated other models: run evaluate.py localizer again")
 
-    classifier = sources["lens_cls"]
+    classifier = sources["llens_cls"]
     preds = pd.concat([pd.read_parquet(classifier.folder / f"preds_fold{k}.parquet") for k in folds], ignore_index=True)
     temperatures = fit_temperatures(preds)
     units = pd.concat([level_units(data_cfg, d, dev_folds(data_cfg, d).index) for d in DATASETS], ignore_index=True)
@@ -112,7 +112,7 @@ def write_weights(weights: dict, folders: dict[str, Path], out: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--from-bundle", type=Path, help="folder with an lbp-pipeline bundle, instead of runs/")
-    parser.add_argument("--use", action="append", default=[], help="another run for one model: lens_ax=runs/exp")
+    parser.add_argument("--use", action="append", default=[], help="another run for one model: llens_ax=runs/exp")
     parser.add_argument("--localizer-eval", default="localizer", help="its evaluation in runs/eval")
     parser.add_argument("--out", type=Path, default=Path("weights"))
     args = parser.parse_args()

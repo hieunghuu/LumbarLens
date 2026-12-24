@@ -44,7 +44,7 @@ class LumbarLens:
         self.classifiers = []
         for k in cfg.folds:
             model = build_classifier(cfg.classifier, self.priors, pretrained=False)
-            state = torch.load(weights / "lens_cls" / f"fold{k}.pt", map_location="cpu", weights_only=True)
+            state = torch.load(weights / "llens_cls" / f"fold{k}.pt", map_location="cpu", weights_only=True)
             model.load_state_dict(state)
             self.classifiers.append(model.to(self.device).eval())
         self.timing = {}

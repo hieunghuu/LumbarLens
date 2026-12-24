@@ -33,7 +33,7 @@ from lumbarlens.models.keypoint_model import keypoint_loss
 from lumbarlens.models.slice_model import slice_loss
 from lumbarlens.utils import load_json, save_json
 
-MODELS = ("lens_sslice", "lens_sag", "lens_ax", "lens_cls")
+MODELS = ("llens_sslice", "llens_sag", "llens_ax", "llens_cls")
 # settings that may change between two launches of the same run
 MACHINE_KEYS = ("device", "num_workers")
 
@@ -177,7 +177,7 @@ def train_classifier_fold(cfg: DictConfig, k: int, train_units: pd.DataFrame, va
 
 
 def resolve_configs(model: str, only: str | None, name: str | None, overrides: list[str]) -> dict[str, DictConfig]:
-    """Run name -> config; lens_sslice and lens_sag hold two models, t2 and t1."""
+    """Run name -> config; llens_sslice and llens_sag hold two models, t2 and t1."""
     cfg = OmegaConf.load(f"configs/{model}.yaml")
     cfg.data = OmegaConf.load("configs/data.yaml")
     OmegaConf.set_struct(cfg, True)  # a mistyped override is an error
@@ -249,7 +249,7 @@ def prepare_process() -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", choices=MODELS)
-    parser.add_argument("--only", choices=("t2", "t1"), help="one of the two models of lens_sslice / lens_sag")
+    parser.add_argument("--only", choices=("t2", "t1"), help="one of the two models of llens_sslice / llens_sag")
     parser.add_argument("--fold", type=int, help="one fold (default: all)")
     parser.add_argument("--name", help="run name for an experiment (default: the model name)")
     parser.add_argument("overrides", nargs="*", help="config values, e.g. trainer.epochs=2")
@@ -261,7 +261,7 @@ def main() -> None:
         if not set(folds) <= set(range(int(cfg.data.n_folds))):
             raise ValueError(f"--fold {args.fold}: 0 to {int(cfg.data.n_folds) - 1}")
         open_run(run_dir, cfg)
-        if cfg.name == "lens_cls":
+        if cfg.name == "llens_cls":
             train_classifier(cfg, folds, run_dir)
         else:
             train_localizer(cfg, cfg.name, folds, run_dir)

@@ -128,7 +128,7 @@ def _locate_axial(points: dict, series: pd.DataFrame, slices: pd.DataFrame, mode
     if located.empty:
         return
     assigned = assign_axial(level_anchors(located), series, slices, axial_cfg, offsets)
-    kpt_models, kpt_cfg = models["lens_ax"]
+    kpt_models, kpt_cfg = models["llens_ax"]
     for series_id, group in assigned[assigned["accepted"]].groupby("series_id"):
         s = series[series["series_id"] == series_id].iloc[0]
         volume, lo, hi = load_volume(cache, s["cache_path"])

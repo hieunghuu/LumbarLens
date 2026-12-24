@@ -1,4 +1,4 @@
-# Lens-Cls: 11 findings per disc level
+# LLens-Cls: 11 findings per disc level
 datasets: [rsna, spider]
 model:
   backbone: convnext_small.fb_in22k_ft_in1k

@@ -70,9 +70,9 @@ def weights(tmp_path_factory) -> Path:
     }
     classifier = {"backbone": "convnext_atto", "dim": 32, "dropout": 0.0, "drop_path": 0.0, "geometry": geometry}
     priors = {head: [1 / N_CLASSES[head]] * N_CLASSES[head] for head in HEADS}
-    (out / "lens_cls").mkdir()
+    (out / "llens_cls").mkdir()
     model = build_classifier(OmegaConf.create(classifier), priors, False)
-    torch.save(model.state_dict(), out / "lens_cls" / "fold0.pt")
+    torch.save(model.state_dict(), out / "llens_cls" / "fold0.pt")
     config = {
         "model_version": "smoke",
         "folds": [0],

@@ -93,7 +93,7 @@ def test_interrupted_training_resumes_to_the_same_weights(tmp_path, ema):
 
 def test_run_refuses_other_settings(tmp_path, monkeypatch):
     monkeypatch.setattr(train, "split_hash", lambda cfg, dataset: "h")
-    configs = train.resolve_configs("lens_sag", "t1", "exp", ["trainer.epochs=2"])
+    configs = train.resolve_configs("llens_sag", "t1", "exp", ["trainer.epochs=2"])
     assert list(configs) == ["exp_t1"]
     cfg = configs["exp_t1"]
     assert cfg.trainer.epochs == 2

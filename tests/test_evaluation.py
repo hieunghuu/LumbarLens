@@ -59,6 +59,6 @@ def test_point_on_another_series_is_a_slice_miss():
 def test_only_folds_trained_to_the_end_count(tmp_path):
     for name in ("fold0.pt", "fold1.pt", "last_fold1.pt"):
         (tmp_path / name).touch()
-    assert finished_folds({"lens_ax": Source(tmp_path, None)}, 5) == [0]
+    assert finished_folds({"llens_ax": Source(tmp_path, None)}, 5) == [0]
     with pytest.raises(ValueError, match="--use"):
-        parse_replacements(["lens_axx=runs/exp"])
+        parse_replacements(["llens_axx=runs/exp"])

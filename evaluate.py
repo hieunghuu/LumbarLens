@@ -147,8 +147,8 @@ def localizer_report(dataset: str, result: dict, scored: pd.DataFrame) -> list[s
 def evaluate_classifier(cfg: DictConfig, root: Path, replace: dict[str, Path], points_name: str | None,
                         out: Path) -> None:  # fmt: skip
     """``points_name``: an evaluated localizer in runs/eval; None = crops at the annotated points."""
-    source = find_sources(["lens_cls"], root, replace, cfg.data)["lens_cls"]
-    folds = finished_folds({"lens_cls": source}, int(cfg.data.n_folds))
+    source = find_sources(["llens_cls"], root, replace, cfg.data)["llens_cls"]
+    folds = finished_folds({"llens_cls": source}, int(cfg.data.n_folds))
     saved = [source.folder / f"preds_fold{k}.parquet" for k in folds]
     if points_name is None and all(path.exists() for path in saved):
         preds = pd.concat([pd.read_parquet(path) for path in saved], ignore_index=True)
@@ -167,7 +167,7 @@ def evaluate_classifier(cfg: DictConfig, root: Path, replace: dict[str, Path], p
     save_json({"model": str(source.folder), "points": where, "folds": folds, "temperatures": temperatures,
                "heads": rows}, out / "metrics.json")  # fmt: skip
     write_report(
-        ["# Lens-Cls, out-of-fold", "",
+        ["# LLens-Cls, out-of-fold", "",
          f"Model `{source.folder}`, folds {folds}, crops at the {where}. {TARGETS_NOTE} Temperatures are fit on the "
          "other folds. 95% CI: study-level bootstrap.", "", *findings_report(rows)], out)  # fmt: skip
 
@@ -176,7 +176,7 @@ def predict_out_of_fold(cfg: DictConfig, source, folds: list[int], points_name: 
     """Fold k's model on fold k's studies, in batches as during training."""
     device = resolve_device(cfg.device)
     amp, dtype = amp_settings(True, device)
-    batch_size = OmegaConf.load("configs/lens_cls.yaml").batch_size
+    batch_size = OmegaConf.load("configs/llens_cls.yaml").batch_size
     fold_of = {dataset: dev_folds(cfg.data, dataset) for dataset in DATASETS}
     crops = {}
     if points_name is not None:
@@ -196,7 +196,7 @@ def predict_out_of_fold(cfg: DictConfig, source, folds: list[int], points_name: 
         loader = make_loader(dataset, batch_size, cfg, device, False, collate_levels)
         preds = predict_levels(model.to(device), loader, dataset.units, priors, device, amp, dtype)
         parts.append(preds.assign(fold=k))
-        print(f"lens_cls fold {k}: {len(val_units)} levels", flush=True)
+        print(f"llens_cls fold {k}: {len(val_units)} levels", flush=True)
     return pd.concat(parts, ignore_index=True)
 
 
@@ -249,7 +249,7 @@ def write_report(lines: list[str], out: Path) -> None:
 
 
 def compare(cfg: DictConfig, folder_a: Path, folder_b: Path) -> None:
-    """Folders written by ``evaluate.py lens_cls``."""
+    """Folders written by ``evaluate.py llens_cls``."""
     preds_a = pd.read_parquet(folder_a / "preds_oof.parquet")
     preds_b = pd.read_parquet(folder_b / "preds_oof.parquet")
     rows = compare_runs(preds_a, preds_b, int(cfg.n_boot), int(cfg.seed))
@@ -364,12 +364,12 @@ def operating_rows(operating: list[dict]) -> list[dict]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("localizer", "lens_cls"):
+    for name in ("localizer", "llens_cls"):
         command = commands.add_parser(name)
         command.add_argument("--models", type=Path, default=Path("runs"), help="runs/ or an exported weights folder")
-        command.add_argument("--use", action="append", default=[], help="another run for one model: lens_ax=runs/exp")
+        command.add_argument("--use", action="append", default=[], help="another run for one model: llens_ax=runs/exp")
         command.add_argument("--name", help="output folder in runs/eval")
-        if name == "lens_cls":
+        if name == "llens_cls":
             command.add_argument("--points", help="localizer: crops at the points in runs/eval/localizer")
     command = commands.add_parser("compare")
     command.add_argument("a", type=Path)
@@ -383,8 +383,8 @@ def main() -> None:
     cfg = load_config(args.overrides)
     if args.command == "localizer":
         evaluate_localizers(cfg, args.models, parse_replacements(args.use), EVAL / (args.name or "localizer"))
-    elif args.command == "lens_cls":
-        name = args.name or ("lens_cls" if args.points is None else f"lens_cls_{args.points}")
+    elif args.command == "llens_cls":
+        name = args.name or ("llens_cls" if args.points is None else f"llens_cls_{args.points}")
         evaluate_classifier(cfg, args.models, parse_replacements(args.use), args.points, EVAL / name)
     elif args.command == "compare":
         compare(cfg, args.a, args.b)

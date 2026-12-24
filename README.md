@@ -15,25 +15,25 @@ Put RSNA LumbarDISC in `data/raw/rsna` and SPIDER in `data/raw/spider`, then:
 
 ```bash
 python prepare_data.py      # volumes, labels, frozen splits
-python train.py lens_sslice # also lens_sag, lens_ax, lens_cls, in any order
+python train.py llens_sslice # also llens_sag, llens_ax, llens_cls, in any order
 ```
 
 - Five folds each, written to `runs/<name>/`. Run the same command again to resume.
-- An experiment is a new name plus overrides: `python train.py lens_cls --name dropout30 model.dropout=0.3`.
+- An experiment is a new name plus overrides: `python train.py llens_cls --name dropout30 model.dropout=0.3`.
 - `--fold 0` trains one fold, `--only t2` one of the two sagittal models.
 
 ## Evaluation
 
 ```bash
 python evaluate.py localizer                    # out-of-fold points, needed end to end and for export
-python evaluate.py lens_cls                     # crops at the annotated points
-python evaluate.py lens_cls --points localizer  # end to end
+python evaluate.py llens_cls                     # crops at the annotated points
+python evaluate.py llens_cls --points localizer  # end to end
 python export_weights.py --out weights_new/     # runs/ -> one weights folder
 ```
 
 - Results are in `runs/eval/<name>/`: `report.md`, `metrics.json` and the predictions.
 - To evaluate exported weights instead of `runs/`, add `--models weights/`.
-- To evaluate or export an experiment, swap one model: `--use lens_ax=runs/exp`. Give its evaluation a `--name`.
-- To compare two evaluations, paired by study: `python evaluate.py compare runs/eval/lens_cls runs/eval/exp`.
+- To evaluate or export an experiment, swap one model: `--use llens_ax=runs/exp`. Give its evaluation a `--name`.
+- To compare two evaluations, paired by study: `python evaluate.py compare runs/eval/llens_cls runs/eval/exp`.
 - `python evaluate.py test --weights weights/ --allow-test` reads the held-out test set. Run it once, after every choice
   is frozen; each run is logged in `runs/test_access.log`.

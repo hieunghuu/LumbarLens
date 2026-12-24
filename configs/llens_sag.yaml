@@ -1,5 +1,7 @@
-# Lens-Ax: right and left subarticular keypoints on one axial slice
-datasets: [rsna]
+# LLens-Sag: sagittal keypoint per level
+variants:
+  t2: { datasets: [rsna, spider] }
+  t1: { datasets: [rsna] }
 model:
   backbone: convnext_tiny.fb_in22k_ft_in1k
   size: 384 # input pixels, heatmaps at stride 4

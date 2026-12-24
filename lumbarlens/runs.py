@@ -11,7 +11,7 @@ from lumbarlens.data.tables import split_hash
 from lumbarlens.findings import LOCALIZERS
 from lumbarlens.utils import load_json
 
-MODEL_NAMES = (*LOCALIZERS, "lens_cls")
+MODEL_NAMES = (*LOCALIZERS, "llens_cls")
 WEIGHTS_FILE = "lumbarlens.yaml"
 
 
@@ -30,7 +30,7 @@ def find_sources(names, root: Path, replace: dict[str, Path], data_cfg) -> dict[
         if weights is None or name in replace:
             sources[name] = _run_source(name, replace.get(name, root / name), data_cfg)
         else:
-            model = weights.classifier if name == "lens_cls" else weights.localizers[name]
+            model = weights.classifier if name == "llens_cls" else weights.localizers[name]
             sources[name] = Source(root / name, model)
     return sources
 
@@ -68,7 +68,7 @@ def finished_folds(sources: dict[str, Source], n_folds: int) -> list[int]:
 
 
 def parse_replacements(items: list[str]) -> dict[str, Path]:
-    """["lens_ax=runs/exp"] -> {"lens_ax": Path("runs/exp")}."""
+    """["llens_ax=runs/exp"] -> {"llens_ax": Path("runs/exp")}."""
     replace = {}
     for item in items:
         name, _, folder = item.partition("=")
