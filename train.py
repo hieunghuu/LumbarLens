@@ -14,9 +14,16 @@ import pandas as pd
 import torch
 from omegaconf import DictConfig, OmegaConf
 
-from lumbarlens.data.crops import KEYS, LevelCrops, collate_levels, head_prior
+from lumbarlens.data.crops import LevelCrops, collate_levels, head_prior
 from lumbarlens.data.datasets import KeypointSlices, SliceStacks, keypoint_samples, pad_stacks, slice_samples
-from lumbarlens.data.tables import dev_folds, level_tables, split_hash, usable_points
+from lumbarlens.data.tables import (
+    classifier_fold,
+    dev_folds,
+    level_tables,
+    split_hash,
+    sqrt_repeat,
+    usable_points,
+)
 from lumbarlens.engine import amp_settings, fit, make_loader, predict_levels, resolve_device, seed_everything
 from lumbarlens.findings import HEADS, LOCALIZERS, TOKEN_BY_ID
 from lumbarlens.localize import build_localizer
@@ -29,11 +36,6 @@ from lumbarlens.utils import load_json, save_json
 MODELS = ("lens_sslice", "lens_sag", "lens_ax", "lens_cls")
 # settings that may change between two launches of the same run
 MACHINE_KEYS = ("device", "num_workers")
-
-
-def sqrt_repeat(n_first: int, n_extra: int) -> int:
-    """How often to repeat a smaller dataset so its share follows the square root of its size."""
-    return max(1, round(np.sqrt(n_first / max(n_extra, 1))))
 
 
 # ---------------------------------------------------------------- localizers
@@ -135,19 +137,7 @@ def train_classifier(cfg: DictConfig, folds: list[int], run_dir: Path) -> None:
         if preds_path.exists():
             print(f"{run_dir.name} fold {k}: done")
             continue
-        train = []
-        val = []
-        for i, dataset in enumerate(cfg.datasets):
-            units, crops = tables[dataset]
-            in_fold = units["study_id"].map(fold_of[dataset]) == k
-            val.append(units[in_fold])
-            with_crop = units[~in_fold].merge(crops[KEYS].drop_duplicates(), on=KEYS)
-            if i > 0:
-                repeat = sqrt_repeat(len(train[0]), len(with_crop))
-                with_crop = pd.concat([with_crop] * repeat, ignore_index=True)
-            train.append(with_crop)
-        train_units = pd.concat(train, ignore_index=True)
-        val_units = pd.concat(val, ignore_index=True)
+        train_units, val_units = classifier_fold(tables, fold_of, k)
         seed_everything(int(cfg.seed) + k)
         preds = train_classifier_fold(cfg, k, train_units, val_units, all_crops, run_dir)
         preds["fold"] = k

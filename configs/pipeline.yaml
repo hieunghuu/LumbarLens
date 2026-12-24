@@ -1,0 +1,20 @@
+# Fixed settings of evaluation and export
+series_rules: # SeriesDescription -> role, when no roles are given
+  sag_t1: ["sag.*t1|t1.*sag"]
+  sag_t2: ["^(?!.*(stir|tirm)).*(sag.*t2|t2.*sag)"]
+  ax_t2: ["(ax|tra).*t2|t2.*(ax|tra)"]
+axial: # accept a slice within max(factor * slice spacing, min) of the level
+  d_max_spacing_factor: 1.0
+  d_max_min_mm: 3.0
+loc_qc:
+  spacing_min_mm: 15.0 # between neighbouring levels
+  spacing_max_mm: 60.0
+  min_levels: 3 # fewer located levels: abstain
+  conf_quantile: 0.05 # low confidence = below this quantile of the correct points
+  correct_mm: 5.0
+decision_threshold: sens90 # sens85 | sens90 | sens95, chosen on out-of-fold predictions
+n_boot: 2000 # study-level bootstrap
+ece_bins: 15
+seed: 42
+device: auto
+num_workers: 6

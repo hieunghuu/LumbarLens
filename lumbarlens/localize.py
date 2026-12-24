@@ -12,7 +12,7 @@ from torch import nn
 
 from lumbarlens.data.datasets import from_norm, load_volume, n_targets, plane, role_tokens, stack, target_index
 from lumbarlens.findings import KEYPOINT_LOCALIZER, LEVELS, LOCALIZERS, SLICE_LOCALIZER, TOKEN_BY_ID, TOKENS
-from lumbarlens.geometry import assign_axial, level_anchor, pixel_to_lps
+from lumbarlens.geometry import assign_axial, level_anchor, pixel_to_lps, spine_axis
 from lumbarlens.models.keypoint_model import KeypointModel, dsnt, keypoint_confidence
 from lumbarlens.models.slice_model import SliceModel, decode_slices
 from lumbarlens.utils import load_json
@@ -160,6 +160,57 @@ def localize_study(series: pd.DataFrame, slices: pd.DataFrame, models: dict, cac
         if (series["role"] == "ax_t2").any():
             _locate_axial(points, series, slices, models, cache, axial_cfg, device, offsets)
     return pd.DataFrame(list(points.values())).reindex(columns=["token_id", *POINT_COLS, "reason"])
+
+
+# ---------------------------------------------------------------- many studies
+
+
+def localize_studies(study_ids, series: pd.DataFrame, slices: pd.DataFrame, models: dict, cache: Path, axial_cfg,
+                     device, offsets: dict | None) -> pd.DataFrame:  # fmt: skip
+    """Points of every study, one row per study and token."""
+    series = series[~series["excluded"]]
+    series_of = dict(tuple(series.groupby("study_id")))
+    slices_of = dict(tuple(slices.groupby("study_id")))
+    parts = []
+    for study_id in study_ids:
+        study_series = series_of.get(study_id, series.iloc[:0])
+        study_slices = slices_of.get(study_id, slices.iloc[:0])
+        points = localize_study(study_series, study_slices, models, cache, axial_cfg, device, offsets)
+        points.insert(0, "study_id", study_id)
+        parts.append(points)
+    return pd.concat(parts, ignore_index=True)
+
+
+def keypoints_on_true_slices(truth: pd.DataFrame, models: dict, device) -> pd.DataFrame:
+    """Keypoints on the annotated slices: the in-plane error without the slice error."""
+    rows = []
+    for path, group in truth.groupby("cache_path"):
+        role = TOKEN_BY_ID[group["token_id"].iloc[0]].role
+        kpt_models, kpt_cfg = models[KEYPOINT_LOCALIZER[role]]
+        volume, lo, hi = load_volume(Path("/"), path)
+        keypoints = predict_keypoints(kpt_models, kpt_cfg, volume, lo, hi, group["z"].tolist(), device)
+        for point in group.itertuples():
+            j = target_index("keypoint", role, TOKEN_BY_ID[point.token_id])
+            x, y = from_norm(keypoints[point.z][0][j], max(volume.shape[1:]))
+            row = {"study_id": point.study_id, "token_id": point.token_id}
+            rows.append({**row, "x_on_slice": float(x), "y_on_slice": float(y)})
+    return pd.DataFrame(rows)
+
+
+def fit_axial_offsets(points: pd.DataFrame, study_ids) -> dict[str, float]:
+    """Per level: median height (mm, + = up the spine) of the annotated axial points above their level anchor."""
+    points = points[points["study_id"].isin(study_ids) & points["lps_z"].notna()]
+    points = points[~points["flags"].str.contains("duplicate")]
+    heights = {level: [] for level in LEVELS}
+    for _, study in points.groupby("study_id"):
+        anchors = level_anchors(study)
+        for point in study.itertuples():
+            token = TOKEN_BY_ID[point.token_id]
+            if token.group != "subart" or token.level not in anchors:
+                continue
+            offset = np.array([point.lps_x, point.lps_y, point.lps_z]) - anchors[token.level]
+            heights[token.level].append(float(offset @ spine_axis(anchors, token.level)))
+    return {level: float(np.median(values)) if values else 0.0 for level, values in heights.items()}
 
 
 # ---------------------------------------------------------------- quality control

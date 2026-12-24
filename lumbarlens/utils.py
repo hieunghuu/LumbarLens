@@ -1,4 +1,4 @@
-"""JSON helpers."""
+"""JSON and Markdown helpers."""
 
 from __future__ import annotations
 
@@ -32,3 +32,11 @@ def save_json(obj: Any, path: str | Path) -> None:
 
 def load_json(path: str | Path) -> Any:
     return json.loads(Path(path).read_text())
+
+
+def markdown_table(rows: list[dict]) -> str:
+    header = "| " + " | ".join(rows[0]) + " |"
+    lines = [header, "|" + "---|" * len(rows[0])]
+    for row in rows:
+        lines.append("| " + " | ".join(str(value) for value in row.values()) + " |")
+    return "\n".join(lines)

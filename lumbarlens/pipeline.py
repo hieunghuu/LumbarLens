@@ -18,8 +18,8 @@ from lumbarlens.findings import HEAD_SIDES, HEADS, IMAGE_ROLES, LEVELS, LOCALIZE
 from lumbarlens.localize import load_localizers, localize_study, low_confidence, qc_flags
 from lumbarlens.metrics import P_COLS, calibrate_rows, positive_score
 from lumbarlens.models.classifier import build_classifier
+from lumbarlens.runs import WEIGHTS_FILE
 
-WEIGHTS_FILE = "lumbarlens.yaml"
 NEW_STUDY = "study"  # dataset name of a new study: every head is reported
 
 

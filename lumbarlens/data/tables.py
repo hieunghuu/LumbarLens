@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from lumbarlens.data.crops import KEYS, complete_labels, crop_table, label_columns
@@ -55,12 +56,36 @@ def usable_points(cfg, dataset: str, study_ids) -> pd.DataFrame:
     return points.astype({"z": int})
 
 
-def level_tables(cfg, dataset: str, study_ids) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """(units, crops): labels per level and crops at the annotated points."""
+def level_units(cfg, dataset: str, study_ids) -> pd.DataFrame:
+    """One row per disc level with the label of every head, -1 = unknown."""
     labels = read_table(table_path(cfg, dataset, "labels"))
     units = labels[labels["study_id"].isin(study_ids)].copy()
     units.insert(0, "dataset", dataset)
-    units = complete_labels(units)[[*KEYS, *label_columns()]].sort_values(["study_id", "level"], ignore_index=True)
+    return complete_labels(units)[[*KEYS, *label_columns()]].sort_values(["study_id", "level"], ignore_index=True)
+
+
+def level_tables(cfg, dataset: str, study_ids) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(units, crops): labels per level and crops at the annotated points."""
     series = read_table(table_path(cfg, dataset, "series"))
     crops = crop_table(dataset, usable_points(cfg, dataset, study_ids), series, cache_dir(cfg, dataset))
-    return units, crops
+    return level_units(cfg, dataset, study_ids), crops
+
+
+def sqrt_repeat(n_first: int, n_extra: int) -> int:
+    """How often to repeat a smaller dataset so its share follows the square root of its size."""
+    return max(1, round(np.sqrt(n_first / max(n_extra, 1))))
+
+
+def classifier_fold(tables: dict[str, tuple], fold_of: dict[str, pd.Series], k: int):
+    """(training units, validation units) of fold k; ``tables`` from ``level_tables`` per dataset."""
+    train = []
+    val = []
+    for dataset, (units, crops) in tables.items():
+        in_fold = units["study_id"].map(fold_of[dataset]) == k
+        val.append(units[in_fold])
+        with_crop = units[~in_fold].merge(crops[KEYS].drop_duplicates(), on=KEYS)
+        if train:
+            repeat = sqrt_repeat(len(train[0]), len(with_crop))
+            with_crop = pd.concat([with_crop] * repeat, ignore_index=True)
+        train.append(with_crop)
+    return pd.concat(train, ignore_index=True), pd.concat(val, ignore_index=True)
