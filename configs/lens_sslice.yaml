@@ -1,0 +1,23 @@
+# Lens-SSlice: sagittal slice per target
+variants:
+  t2: { datasets: [rsna, spider] }
+  t1: { datasets: [rsna] }
+model:
+  backbone: convnext_tiny.fb_in22k_ft_in1k
+  size: 256 # input pixels, slices padded to a square
+  hidden: 256 # BiGRU units per direction
+  sigma: 0.75 # soft target, in slices
+batch_size: 4 # stacks
+seed: 42
+trainer:
+  device: auto
+  epochs: 15
+  num_workers: 6
+  lr: 1.0e-3
+  encoder_lr: 2.0e-4 # pretrained CNN
+  weight_decay: 0.05
+  warmup_epochs: 1
+  grad_clip: 1.0
+  amp: true # CUDA only
+  ema: 0.0 # 0 = off
+  max_steps: null # cap per epoch, for quick checks

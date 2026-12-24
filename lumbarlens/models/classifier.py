@@ -8,6 +8,7 @@ import math
 import numpy as np
 import timm
 import torch
+import torch.nn.functional as F
 from torch import nn
 
 from lumbarlens.findings import (
@@ -134,6 +135,20 @@ class LensCls(nn.Module):
         primary_token = tokens[:, self.primary_index[(head, side)]]
         features = torch.cat([pooled, primary_token], dim=1)
         return self.out[head](self.drop(features)), has
+
+
+def classifier_loss(logits: dict, has: dict, labels: dict) -> torch.Tensor:
+    """Sum over heads of the cross-entropy; unknown labels and heads without crops are left out."""
+    total = torch.zeros((), device=logits["canal"].device)
+    for head, head_logits in logits.items():
+        y = labels[head].to(head_logits.device)
+        y = torch.where(has[head], y, torch.full_like(y, -1)).reshape(-1)
+        flat_logits = head_logits.float().reshape(-1, head_logits.shape[-1])
+        if (y >= 0).any():
+            total = total + F.cross_entropy(flat_logits, y, ignore_index=-1)
+        else:
+            total = total + flat_logits.sum() * 0  # keeps every parameter in the graph
+    return total
 
 
 def build_classifier(cfg, priors: dict, pretrained: bool) -> LensCls:

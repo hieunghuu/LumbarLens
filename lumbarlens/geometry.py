@@ -106,6 +106,19 @@ def apply_ops(volume: np.ndarray, ops: str) -> np.ndarray:
     return np.ascontiguousarray(volume)
 
 
+def map_point(x: float, y: float, shape: tuple[int, int], ops: str) -> tuple[float, float]:
+    """Original pixel in an image of ``shape`` -> canonical pixel."""
+    h, w = shape
+    for op in _split_ops(ops):
+        if op == "T":
+            x, y, h, w = y, x, w, h
+        elif op == "FC":
+            x = w - 1 - x
+        else:
+            y = h - 1 - y
+    return x, y
+
+
 def canonical_geometry(origin, r, c, spacing, shape: tuple[int, int], ops: str):
     """Per-slice (origin, r, c, spacing) after ``ops``: every pixel keeps its LPS point."""
     origin, r, c, spacing = (np.array(a, float) for a in (origin, r, c, spacing))

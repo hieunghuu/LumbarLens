@@ -1,0 +1,9 @@
+# Relative to the repo root; override: prepare_data.py raw_root=/mnt/raw, train.py data.cache_root=/mnt/cache
+raw_root: data/raw # rsna/ and spider/ as released
+cache_root: data/cache # canonical volumes
+tables_root: data/tables # series, slices, labels, points
+splits_root: data/splits # frozen, never overwritten
+workers: 6
+n_folds: 5
+rsna_test_frac: 0.15 # SPIDER uses its own validation subset as test
+split_seed: 42

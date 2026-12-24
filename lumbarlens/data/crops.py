@@ -11,7 +11,16 @@ import torch
 import torch.nn.functional as F
 from torch.utils.data import Dataset, default_collate
 
-from lumbarlens.findings import CROP_GEOMETRY, CROP_ROLE, CROP_TYPES, HEADS, SITE_CROP, TOKEN_BY_ID, head_sides
+from lumbarlens.findings import (
+    CROP_GEOMETRY,
+    CROP_ROLE,
+    CROP_TYPES,
+    HEADS,
+    N_CLASSES,
+    SITE_CROP,
+    TOKEN_BY_ID,
+    head_sides,
+)
 from lumbarlens.geometry import lps_to_pixel, nearest_slice, normal
 from lumbarlens.utils import load_json
 
@@ -311,3 +320,12 @@ def collate_levels(batch: list[dict]) -> dict:
         stacked = pad_crops([batch[i]["crops"][crop_type] for i in positions])
         crops[crop_type] = {**stacked, "pos": torch.tensor(positions)}
     return {"crops": crops, "y": labels, "row": torch.tensor([sample["row"] for sample in batch])}
+
+
+def head_prior(units: pd.DataFrame, head: str) -> np.ndarray:
+    """Class frequencies of the known labels, both sides pooled, add-one smoothed."""
+    columns = [f"y_{head}_{side}" if side else f"y_{head}" for side in head_sides(head)]
+    values = units[columns].to_numpy().reshape(-1)
+    known = values[values >= 0]
+    counts = np.bincount(known, minlength=N_CLASSES[head])
+    return (counts + 1.0) / (len(known) + N_CLASSES[head])

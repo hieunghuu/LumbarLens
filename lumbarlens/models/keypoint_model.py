@@ -64,3 +64,19 @@ def keypoint_confidence(heat: torch.Tensor, mu: torch.Tensor, sigma: float) -> t
     """Heatmap peak / peak of the target Gaussian: about 1 for a sharp prediction."""
     target_peak = gaussian(mu, *heat.shape[-2:], sigma).amax((-2, -1))
     return heat.amax((-2, -1)) / target_peak
+
+
+def _kl(p: torch.Tensor, q: torch.Tensor) -> torch.Tensor:
+    return (p * ((p + EPS) / (q + EPS)).log()).sum((-2, -1))
+
+
+def keypoint_loss(logits, target: torch.Tensor, mask: torch.Tensor, sigma: float, lam: float) -> torch.Tensor:
+    """L1 on the points + lam x Jensen-Shannon to the target Gaussian; missing targets must be finite."""
+    if not mask.any():
+        return logits.float().sum() * 0
+    heat, mu = dsnt(logits)
+    g = gaussian(target, *heat.shape[-2:], sigma)
+    middle = (heat + g) / 2
+    js = 0.5 * _kl(heat, middle) + 0.5 * _kl(g, middle)
+    l1 = (mu - target).abs().sum(-1)
+    return (l1 + lam * js)[mask].mean()

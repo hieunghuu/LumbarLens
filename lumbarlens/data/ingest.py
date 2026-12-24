@@ -1,18 +1,21 @@
-"""DICOM study -> canonical uint16 volumes [Z, H, W] with per-slice geometry."""
+"""DICOM or .mha series -> canonical uint16 volumes [Z, H, W] with per-slice geometry."""
 
 from __future__ import annotations
 
 import re
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pydicom
+import SimpleITK as sitk
 
 from lumbarlens.findings import ROLE_PLANE
 from lumbarlens.geometry import (
+    SLICE_AXIS,
     TARGET,
     apply_ops,
     canonical_geometry,
@@ -22,7 +25,7 @@ from lumbarlens.geometry import (
     slice_centres,
     slice_positions,
 )
-from lumbarlens.utils import save_json
+from lumbarlens.utils import load_json, save_json
 
 DICOM_GLOBS = ("*.dcm", "*.ima")
 REQUIRED_TAGS = ("ImagePositionPatient", "ImageOrientationPatient", "PixelSpacing", "Rows", "Columns")
@@ -299,3 +302,105 @@ def slice_rows(meta: dict) -> list[dict]:
             }
         )
     return rows
+
+
+# ---------------------------------------------------------------- training datasets
+
+RSNA_ROLE = {"Sagittal T1": "sag_t1", "Sagittal T2/STIR": "sag_t2", "Axial T2": "ax_t2"}
+SPIDER_SERIES = {"t1": (1, "sag_t1"), "t2": (2, "sag_t2")}  # file suffix -> (series id, role)
+
+
+def read_mha(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """(array [k, j, i], origin, spacing (i, j, k), axes [3, 3] = LPS direction of each index axis)."""
+    image = sitk.ReadImage(str(path))
+    if image.GetDimension() != 3 or image.GetNumberOfComponentsPerPixel() != 1:
+        raise ValueError(f"{path.name}: not a 3D scalar image")
+    axes = np.array(image.GetDirection()).reshape(3, 3).T
+    return sitk.GetArrayFromImage(image), np.array(image.GetOrigin()), np.array(image.GetSpacing()), axes
+
+
+def ingest_mha(study_id: int, series_id: int, kind: str, role: str, path: Path, cache: Path) -> tuple[dict, list]:
+    """One SPIDER volume, cut into slices along the axis closest to the role's slice axis."""
+    row = series_row(study_id, series_id, role, kind, 1)
+    try:
+        array, offset, spacing, axes = read_mha(path)
+    except (RuntimeError, ValueError):  # SimpleITK raises RuntimeError on unreadable files
+        return excluded(row, "unreadable_header")
+    slice_axis = int(np.argmax(np.abs(axes @ SLICE_AXIS[ROLE_PLANE[role]])))
+    column_axis, row_axis = (axis for axis in range(3) if axis != slice_axis)
+    volume = np.transpose(array, (2 - slice_axis, 2 - row_axis, 2 - column_axis)).astype(np.int32)
+    # some volumes are stored with a -1000 offset: shift instead of clipping tissue away
+    volume = np.clip(volume - min(int(volume.min()), 0), 0, 65535).astype(np.uint16)
+    n = len(volume)
+    geom = {
+        "origin": offset + np.arange(n)[:, None] * spacing[slice_axis] * axes[slice_axis],
+        "r": np.tile(axes[column_axis], (n, 1)),
+        "c": np.tile(axes[row_axis], (n, 1)),
+        "spacing": np.tile([spacing[row_axis], spacing[column_axis]], (n, 1)),
+        "shape": np.tile(volume.shape[1:], (n, 1)),
+        "instance": np.arange(1, n + 1),
+    }
+
+    def load(order: list[int]) -> np.ndarray:
+        return volume[order]
+
+    return build_series(row, geom, load, cache / str(study_id) / f"{series_id}.npy")
+
+
+def _from_cache(cache: Path, study_id: int, series_id: int) -> tuple[dict, list] | None:
+    """Rows of a series already ingested, else None."""
+    meta_path = cache / str(study_id) / f"{series_id}.json"
+    if not meta_path.exists():
+        return None
+    meta = load_json(meta_path)
+    return meta["series_row"], slice_rows(meta)
+
+
+def _ingest_rsna_series(study_id: int, series_id: int, description: str, images: Path, cache: Path):
+    done = _from_cache(cache, study_id, series_id)
+    if done is not None:
+        return done
+    role = RSNA_ROLE.get(description, "other")
+    series_dir = images / str(study_id) / str(series_id)
+    return ingest_series(study_id, series_id, description, role, series_dir, cache)
+
+
+def _ingest_spider_series(study_id: int, kind: str, images: Path, cache: Path):
+    series_id, role = SPIDER_SERIES[kind]
+    done = _from_cache(cache, study_id, series_id)
+    if done is not None:
+        return done
+    return ingest_mha(study_id, series_id, kind, role, images / f"{study_id}_{kind}.mha", cache)
+
+
+def ingest_rsna(raw: Path, cache: Path, workers: int) -> tuple[pd.DataFrame, pd.DataFrame]:
+    listed = pd.read_csv(raw / "train_series_descriptions.csv").sort_values(["study_id", "series_id"])
+    jobs = []
+    for row in listed.itertuples():
+        jobs.append((int(row.study_id), int(row.series_id), row.series_description, raw / "train_images", cache))
+    return _run_jobs(_ingest_rsna_series, jobs, workers)
+
+
+def ingest_spider(raw: Path, cache: Path, workers: int) -> tuple[pd.DataFrame, pd.DataFrame]:
+    jobs = []
+    for path in (raw / "images").glob("*.mha"):
+        study_id, kind = path.stem.split("_", 1)
+        if kind in SPIDER_SERIES:  # t2_SPACE is not used
+            jobs.append((int(study_id), kind, raw / "images", cache))
+    jobs.sort(key=lambda job: job[:2])
+    return _run_jobs(_ingest_spider_series, jobs, workers)
+
+
+def _run_jobs(ingest_one: Callable, jobs: list[tuple], workers: int) -> tuple[pd.DataFrame, pd.DataFrame]:
+    if not jobs:
+        raise FileNotFoundError("no series found: check data.raw_root")
+    rows = []
+    slices = []
+    with ProcessPoolExecutor(workers) as pool:
+        results = pool.map(ingest_one, *zip(*jobs, strict=True), chunksize=8)
+        for i, (row, series_slices) in enumerate(results, start=1):
+            rows.append(row)
+            slices += series_slices
+            if i % 500 == 0 or i == len(jobs):
+                print(f"  {i} / {len(jobs)} series", flush=True)
+    return pd.DataFrame(rows), pd.DataFrame(slices)

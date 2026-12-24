@@ -30,6 +30,22 @@ class SliceModel(nn.Module):
         return logits.masked_fill(~mask[:, None], float("-inf"))
 
 
+def slice_loss(logits: torch.Tensor, target: torch.Tensor, mask: torch.Tensor, sigma: float) -> torch.Tensor:
+    """Cross-entropy against a Gaussian around the true slice; target [B, T], -1 = unknown."""
+    logits = logits.float()
+    valid = mask[:, None].expand_as(logits)
+    known = target >= 0
+    if not known.any():
+        return logits[valid].sum() * 0
+    z = torch.arange(mask.shape[1], device=logits.device)
+    squared_distance = (z - target[..., None]) ** 2
+    soft_target = torch.exp(-squared_distance / (2 * sigma**2)) * mask[:, None]
+    soft_target = soft_target / soft_target.sum(-1, keepdim=True).clamp_min(1e-12)
+    log_p = logits.log_softmax(-1).masked_fill(~valid, 0.0)
+    ce = -(soft_target * log_p).sum(-1)
+    return ce[known].mean()
+
+
 def decode_slices(logits: list[torch.Tensor]) -> tuple[torch.Tensor, torch.Tensor]:
     """Average the fold probabilities -> (best slice, its probability), both [B, T]."""
     fold_probs = [fold_logits.float().softmax(-1) for fold_logits in logits]

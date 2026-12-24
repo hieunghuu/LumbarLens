@@ -1,0 +1,22 @@
+# Lens-Ax: right and left subarticular keypoints on one axial slice
+datasets: [rsna]
+model:
+  backbone: convnext_tiny.fb_in22k_ft_in1k
+  size: 384 # input pixels, heatmaps at stride 4
+  dec_ch: 64 # decoder channels
+  sigma: 2.0 # target Gaussian, heatmap pixels
+  lam: 1.0 # weight of the heatmap loss
+batch_size: 32 # slices
+seed: 42
+trainer:
+  device: auto
+  epochs: 15
+  num_workers: 6
+  lr: 1.0e-3
+  encoder_lr: 2.0e-4 # pretrained CNN
+  weight_decay: 0.05
+  warmup_epochs: 1
+  grad_clip: 1.0
+  amp: true # CUDA only
+  ema: 0.0 # 0 = off
+  max_steps: null # cap per epoch, for quick checks

@@ -1,0 +1,26 @@
+# Lens-Cls: 11 findings per disc level
+datasets: [rsna, spider]
+model:
+  backbone: convnext_small.fb_in22k_ft_in1k
+  dim: 256
+  dropout: 0.2
+  drop_path: 0.1
+  geometry: # (x, y): sagittal x = front-back, y = up-down; d_mm = depth across slices
+    sagT2_c: { w_mm: [104, 48], p: [192, 96], d_mm: 35.2 } # also sagT1_c
+    sagT1_s: { w_mm: 36, p: 96, d_mm: 22.4 }
+    axT2_s: { w_mm: 26, p: 96, d_mm: 18.0 }
+drop_role_p: 0.2 # hide a series role during training
+batch_size: 16 # levels
+seed: 42
+trainer:
+  device: auto
+  epochs: 8
+  num_workers: 6
+  lr: 1.0e-3
+  encoder_lr: 2.0e-4 # pretrained CNN
+  weight_decay: 0.05
+  warmup_epochs: 1
+  grad_clip: 1.0
+  amp: true # CUDA only
+  ema: 0.998
+  max_steps: null # cap per epoch, for quick checks
